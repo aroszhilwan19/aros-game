@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ڕۆژانی قوتابخانە - چیرۆکی ئارۆس</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body { overflow: hidden; background: #000; font-family: "Segoe UI", Tahoma, sans-serif; }
+  canvas { display: block; }
+
+  #hud { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; pointer-events: none; color: #fff; z-index: 10; }
+  .hud-box { background: rgba(0,0,0,0.75); padding: 8px 14px; border-radius: 10px; font-size: 12px; font-weight: bold; border: 1px solid rgba(255,255,255,0.2); }
+  #speedometer { position: absolute; bottom: 150px; right: 15px; background: rgba(0,0,0,0.85); color: #fbbf24; padding: 10px 20px; border-radius: 14px; font-size: 20px; font-weight: bold; border: 2px solid #fbbf24; z-index: 10; font-family: monospace; }
+  #progress { position: absolute; top: 50px; left: 10px; right: 10px; height: 8px; background: rgba(0,0,0,0.6); border-radius: 4px; z-index: 10; overflow: hidden; }
+  #progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #4ade80, #fbbf24); transition: width 0.5s; }
+
+  #dialog { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(0deg, rgba(5,5,15,0.98), rgba(5,5,15,0.88)); border-top: 3px solid #e94560; padding: 20px; display: none; z-index: 50; color: #fff; max-height: 60vh; overflow-y: auto; }
+  #dialog.show { display: block; }
+  .speaker { font-size: 16px; font-weight: bold; color: #fbbf24; margin-bottom: 8px; }
+  .text { font-size: 15px; line-height: 1.7; margin-bottom: 14px; }
+  .choices { display: flex; flex-direction: column; gap: 8px; }
+  .choice { padding: 12px 16px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.25); border-radius: 10px; color: #fff; font-size: 14px; cursor: pointer; text-align: right; transition: all 0.2s; }
+  .choice:active { background: #e94560; }
+
+  #start-screen { position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, #1a2a3a, #000); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; color: #fff; text-align: center; padding: 25px; }
+  #start-screen h1 { font-size: 30px; color: #fbbf24; margin-bottom: 14px; }
+  #start-screen p { font-size: 14px; color: #ccc; margin-bottom: 10px; line-height: 1.6; }
+  #start-btn { margin-top: 20px; padding: 14px 40px; font-size: 18px; font-weight: bold; background: #e94560; color: #fff; border: none; border-radius: 30px; cursor: pointer; }
+
+  #joystick { position: absolute; bottom: 25px; left: 25px; width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.3); z-index: 20; touch-action: none; }
+  #joy-knob { position: absolute; top: 50%; left: 50%; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,0.4); border: 2px solid rgba(255,255,255,0.6); transform: translate(-50%, -50%); pointer-events: none; }
+  #btn-gas { position: absolute; bottom: 100px; right: 25px; width: 80px; height: 80px; border-radius: 50%; background: radial-gradient(circle, #4ade80, #22c55e); border: 3px solid rgba(255,255,255,0.5); color: #000; font-size: 24px; font-weight: bold; z-index: 20; touch-action: none; }
+  #btn-brake { position: absolute; bottom: 20px; right: 25px; width: 70px; height: 70px; border-radius: 50%; background: radial-gradient(circle, #e94560, #a0122c); border: 3px solid rgba(255,255,255,0.5); color: #fff; font-size: 20px; font-weight: bold; z-index: 20; touch-action: none; }
+
+  #crash-screen { position: absolute; inset: 0; background: rgba(0,0,0,0.88); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 200; color: #fff; text-align: center; }
+  #crash-screen.show { display: flex; }
+  #crash-screen h1 { font-size: 36px; color: #e94560; margin-bottom: 14px; }
+  #crash-screen button { padding: 14px 35px; font-size: 16px; font-weight: bold; background: #4ade80; color: #000; border: none; border-radius: 30px; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div class="hud-box" id="status">🚗 ئارۆس</div>
+  <div class="hud-box" id="chapter">بەشی ١</div>
+</div>
+<div id="progress"><div id="progress-bar"></div></div>
+<div id="speedometer">0 km/h</div>
+
+<div id="dialog">
+  <div class="speaker" id="speaker"></div>
+  <div class="text" id="text"></div>
+  <div class="choices" id="choices"></div>
+</div>
+
+<div id="start-screen">
+  <h1>🏫 ڕۆژانی قوتابخانە</h1>
+  <p>چیرۆکی ئارۆس، حەمەی ژیلوان، و شکەی شێخ</p>
+  <p>١٠ بەش — نزیکەی ١ کاتژمێر</p>
+  <button id="start-btn">دەست پێبکە</button>
+</div>
+
+<div id="joystick"><div id="joy-knob"></div></div>
+<div id="btn-gas">🔥</div>
+<div id="btn-brake">🛑</div>
+
+<div id="crash-screen">
+  <h1>💥 ڕووداو!</h1>
+  <button onclick="location.reload()">↺ دووبارە یاری بکە</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+
+<script>
+// ===== سێن =====
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0a1e);
+scene.fog = new THREE.FogExp2(0x0a0a1e, 0.008);
+
+const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+
+// ڕووناکی
+scene.add(new THREE.AmbientLight(0x404060, 0.6));
+const sun = new THREE.DirectionalLight(0xffddaa, 1.4);
+sun.position.set(60, 100, 40);
+sun.castShadow = true;
+scene.add(sun);
+
+// ===== ماپ (سادە، بێ GLB) =====
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(1000, 1000),
+  new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.9 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// ڕێگا
+const road = new THREE.Mesh(
+  new THREE.PlaneGeometry(20, 1000),
+  new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8 })
+);
+road.rotation.x = -Math.PI / 2;
+road.position.y = 0.05;
+scene.add(road);
+
+for (let z = -500; z < 500; z += 15) {
+  const line = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.5, 6),
+    new THREE.MeshBasicMaterial({ color: 0xffcc00 })
+  );
+  line.rotation.x = -Math.PI / 2;
+  line.position.set(0, 0.07, z);
+  scene.add(line);
+}
+
+// باڵەخانەکان
+const bMat = new THREE.MeshStandardMaterial({ color: 0x555555, roughness: 0.8 });
+for (let i = 0; i < 50; i++) {
+  const h = 10 + Math.random() * 30;
+  const w = 8 + Math.random() * 8;
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), bMat);
+  b.position.set(
+    (Math.random() > 0.5 ? 1 : -1) * (25 + Math.random() * 100),
+    h / 2,
+    -500 + Math.random() * 1000
+  );
+  b.castShadow = true;
+  b.receiveShadow = true;
+  scene.add(b);
+}
+
+// ===== سەیارە =====
+const car = new THREE.Group();
+scene.add(car);
+const gltfLoader = new THREE.GLTFLoader();
+gltfLoader.load('crown.glb', (gltf) => {
+  const model = gltf.scene;
+  model.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z);
+  const scale = 4.5 / maxDim;
+  model.scale.setScalar(scale);
+  const box2 = new THREE.Box3().setFromObject(model);
+  const center = box2.getCenter(new THREE.Vector3());
+  model.position.x -= center.x;
+  model.position.z -= center.z;
+  model.position.y -= box2.min.y;
+  car.add(model);
+}, undefined, () => {
+  const paint = new THREE.MeshStandardMaterial({ color: 0xf8f8f8, metalness: 0.8, roughness: 0.3 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2, 0.65, 4.9), paint);
+  body.position.y = 0.75; body.castShadow = true; car.add(body);
+});
+
+// ===== چیرۆکی درێژ (١٠ بەش، نزیکەی ٦٠ خولەک) =====
+const story = [
+  // بەشی ١: ڕۆژی یەکەم
+  { s: '📻 ئارۆس', t: 'ئەمڕۆ یەکەم ڕۆژی قوتابخانەیە. من ئارۆسم، تەمەنم ١٦ ساڵە. دڵم لێدەدا لە ترس.' },
+  { s: '🧔 حەمەی ژیلوان', t: 'سڵاو! تۆ ئارۆسیت؟ من حەمەم. با پێکەوە بچین بۆ پۆل.' },
+  { s: '👤 شکەی شێخ', t: 'من شکەم. ئەم قوتابخانەیە شوێنی سەیرە... بەڵام با باش بین.' },
+  { s: '📻 ئارۆس', t: 'هەر سێ کەس لە پۆلی ١٠ دا دانیشتین. مامۆستای بیرکاری هاتە ژوورەوە.' },
+  { s: '🧔 حەمەی ژیلوان', t: 'ئەو مامۆستایە زۆر سەختە! سەیری ڕووخساری بکە...' },
+  { s: '👤 شکەی شێخ', t: 'ئارۆس، تۆ هێشتا بێدەنگیت... با قسە بکەین.' },
+
+  // بەشی ٢: هاوڕێیەتی نوێ
+  { s: '📻 ئارۆس', t: 'دوای چەند ڕۆژ، ئێمە هەر سێ کەس بووین بە هاوڕێی نزیک.' },
+  { s: '🧔 حەمەی ژیلوان', t: 'ئارۆس، لە حەوشەکە تۆپ بازی دەکەین؟' },
+  { s: '👤 شکەی شێخ', t: 'بەڵێ! منیش دێم. با یارییەکی باش بکەین.' },
+  { s: '📻 ئارۆس', t: 'ئەو ڕۆژە تۆپەکە بەر شووشەی پەنجەرە کەوت...' },
+  { s: '🧔 حەمەی ژیلوان', t: 'ئۆخ! ئێستا مامۆستا دێت! خێرا ڕابکەین!' },
+  { s: '👤 شکەی شێخ', t: 'ئارۆس، تۆ خێراترین! تۆ بڕۆ پێشەوە!' },
+
+  // بەشی ٣: تاقیکردنەوەکان
+  { s: '📻 ئارۆس', t: 'وەرزی تاقیکردنەوەکان دەستی پێکرد. شەوان هەر خەوم نەدەبرد.' },
+  { s: '🧔 حەمەی ژیلوان', t: 'ئارۆس، تۆ چۆن ئامادە دەبیت؟ من هیچ شتێک تێناگەم.' },
+  { s: '👤 شکەی شێخ', t: 'با پێکەوە بخوێنین. لە کتێبخانەکەدا هێمنترە.' },
+  { s: '📻 ئارۆس', t: 'هەر سێ کەس لە کتێبخانەکەدا کۆبووینەوە. شەو تا بەیانی خوێندمان.' },
+  { s: '🧔 حەمەی ژیلوان', t: 'ئارۆس، تۆ زۆر زیرەکیت! تاقیکردنەوەکەت بە سەرکەوتوویی تێپەڕاند.' },
+  { s: '👤 شکەی شێخ', t: 'منیش بە سەرکەوتوویی تێپەڕاند! سوپاس بۆ هاوکاری.' },
+
+  // بەشی ٤: ڕووداوی حەوشە
+  { s: '📻 ئارۆس', t: 'ڕۆژێک، لە حەوشەی قوتابخانەدا شتێکی نامۆ ڕوویدا.' },
+  { s: '🧔 حەمەی ژیلوان', t: 'ئارۆس! سەیری بکە! ئەوە چییە لەوێ؟' },
+  { s: '👤 شکەی شێخ', t: 'ڕووناکییەکی سەیرە... وەک ئاگرێک.' },
+  { s: '📻 ئارۆس', t: 'هەر سێ کەس بەرەو ڕووناکییەکە ڕۆیشتین. شتێکی کۆنمان دۆزییەوە.' },
+  { s: '🧔 حەمەی ژیلوان', t: 'ئەمە سندوقێکی کۆنە! چی تێدایە؟' },
+  { s: '👤 شکەی شێخ', t: 'نەخشەیەکی کۆن... ڕێگایەکی نهێنی دەنیشان دەدات.' },
+
+  // بەشی ٥: شەوی قوتابخانە
+  { s: '📻 ئارۆس', t: 'شەوێک لە قوتابخانەدا ماینەوە. هەموو شتێک ترسناک بوو.' },
+  { s: '🧔 حەمەی ژیلوان', t: 'ئارۆس، تۆ دەنگێک دەبیستیت؟' },
+  { s: '👤 شکەی شێخ', t: 'ئەوە دەنگی هەنگاوە... کێیە؟' },
+  { s: '📻 ئارۆس', t: 'هەر سێ کەس بەرەو دەنگەکە ڕۆیشتین. مامۆستایەک بوو کە نەخەوت.' },
+  { s: '🧔 حەمەی ژیلوان', t: 'ئۆخ! مامۆستا! ئێمە ببەخشە!' },
+  { s: '👤 شکەی شێخ', t: 'بەڵام مامۆستا پێکەنی و گوتی: "ئێوە هەر سێ کەس هاوڕێی باشن."' },
+
+  // بەشی ٦: نهێنیی کتێبخانە
+  { s: '📻 ئارۆس', t: 'ڕۆژێک لە کتێبخانەدا کتێبێکی کۆن دۆزیمەوە.' },
+  { s: '🧔 حەمەی ژیلوان', t: 'ئەم کتێبە چییە؟ نووسینەکەی سەیرە.' },
+  { s: '👤 شکەی شێخ', t: 'ئەمە کتێبێکی نهێنییە... باسی ڕێگایەکی کۆن دەکات.' },
+  { s: '📻 ئارۆس', t: 'کتێبەکە باسی قوتابخانەیەکی کۆن دەکرد کە لە ژێر زەویدا بوو.' },
+  { s: '🧔 حەمەی ژیلوان', t: 'ئارۆس، تۆ بڕوایت بەم شتە هەیە؟' },
+  { s: '👤 شکەی شێخ', t: 'من بڕوام هەیە. با بچین بۆ ژێرزەمینەکە.' },
+
+  // بەشی ٧: ڕکابەریی وەرزش
+  { s: '📻 ئارۆس', t: 'ڕۆژی وەرزش بوو. هەموو پۆلەکان کێبڕکێیان دەکرد.' },
+  { s: '🧔 حەمەی ژیلوان', t: 'ئارۆس! تۆ خێراترین! تۆ دەبێت پێشەوە بڕۆیت!' },
+  { s: '👤 شکەی شێخ', t: 'من لە پشتییەوە دێم. با سەرکەوتوو بین!' },
+  { s: '📻 ئارۆس', t: 'پۆلەکەمان سەرکەوتوو بوو. هەموو پێکەوە پێکەنین.' },
+  { s: '🧔 حەمەی ژیلوان', t: 'ئەمە باشترین ڕۆژی قوتابخانە بوو!' },
+  { s: '👤 شکەی شێخ', t: 'بەڵێ... هەر سێ کەس لەگەڵ یەک بووین.' },
+
+  // بەشی ٨: دوایین ڕۆژ
+  { s: '📻 ئارۆس', t: 'دوایین ڕۆژی قوتابخانە بوو. دڵم گران بوو.' },
+  { s: '🧔 حەمەی ژیلوان', t: 'ئارۆس... ئەمە دوایین ڕۆژە. چۆن هەست دەکەیت؟' },
+  { s: '👤 شکەی شێخ', t: 'ئێمە هەر سێ کەس لەگەڵ یەک بووین. ئەمە گرنگە.' },
+  { s: '📻 ئارۆس', t: 'هەموو پێکەوە لە حەوشەکەدا کۆبووینەوە و یادەوەرییەکانمان گێڕایەوە.' },
+  { s: '🧔 حەمەی ژیلوان', t: 'ئارۆس، تۆ هەرگیز لەبیر ناکەم. تۆ باشترین هاوڕێی منیت.' },
+  { s: '👤 شکەی شێخ', t: 'منیش هەروەها. ئێمە هەر سێ کەس هەرگیز جیابانابینەوە.' },
+
+  // بەشی ٩: جیابوونەوە
+  { s: '📻 ئارۆس', t: 'دوای قوتابخانە، هەر یەکەمان بە ڕێگایەکی جیاواز ڕۆیشت.' },
+  { s: '🧔 حەمەی ژیلوان', t: 'ئارۆس، من دەچم بۆ شارێکی تر. بەڵام هەرگیز لەبیرت ناکەم.' },
+  { s: '👤 شکەی شێخ', t: 'من دەمێنمەوە لێرە. بەڵام هەر سێ کەس هەرگیز یەک نادۆزینەوە.' },
+  { s: '📻 ئارۆس', t: 'ئەو ڕۆژە هەموو پێکەوە پێکەنین و گریاین. ئەمە ژیانە.' },
+  { s: '🧔 حەمەی ژیلوان', t: 'ئارۆس... سوپاس بۆ هەموو شتێک.' },
+  { s: '👤 شکەی شێخ', t: 'سوپاس بۆ هاوڕێیەتییەکەت. هەرگیز لەبیرت ناکەم.' },
+
+  // بەشی ١٠: چاوپێکەوتنی دووبارە
+  { s: '📻 ئارۆس', t: 'دوای ١٠ ساڵ، هەر سێ کەس دووبارە کۆبوونەوە لەو قوتابخانەیە.' },
+  { s: '🧔 حەمەی ژیلوان', t: 'ئارۆس! تۆ هەر وەک خۆیت! من حەمەم!' },
+  { s: '👤 شکەی شێخ', t: 'منیش لێرەم! ئێمە هەر سێ کەس دووبارە کۆبووینەوە!' },
+  { s: '📻 ئارۆس', t: 'هەموو پێکەوە ڕۆیشتین بۆ حەوشەکە و یادەوەرییەکانمان گێڕایەوە.' },
+  { s: '🧔 حەمەی ژیلوان', t: 'ئەم قوتابخانەیە هەرگیز ناکەوێت. لە دڵماندا دەمێنێت.' },
+  { s: '👤 شکەی شێخ', t: 'ئارۆس، تۆ هەر سەرکردەی ئێمە بوویت. سوپاس بۆ هەموو شتێک.' },
+  { s: '📻 ئارۆس', t: 'ئەمە کۆتایی چیرۆکە... بەڵام هاوڕێیەتی هەرگیز کۆتایی نایەت. 🌅' }
+];
+
+const dialogEl = document.getElementById('dialog');
+const speakerEl = document.getElementById('speaker');
+const textEl = document.getElementById('text');
+const choicesEl = document.getElementById('choices');
+let inDialog = false;
+let currentStage = 0;
+
+function showStory() {
+  if (currentStage >= story.length) {
+    dialogEl.classList.remove('show');
+    inDialog = false;
+    return;
+  }
+  const d = story[currentStage];
+  inDialog = true;
+  dialogEl.classList.add('show');
+  speakerEl.textContent = d.s;
+  textEl.textContent = d.t;
+  choicesEl.innerHTML = '';
+  const btn = document.createElement('button');
+  btn.className = 'choice';
+  btn.textContent = 'باشە، بەردەوام بە ➔';
+  btn.onclick = () => {
+    currentStage++;
+    showStory();
+  };
+  choicesEl.appendChild(btn);
+
+  // نوێکردنەوەی progress
+  const pct = (currentStage / story.length) * 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  const chapterNum = Math.floor((currentStage / story.length) * 10) + 1;
+  document.getElementById('chapter').textContent = 'بەشی ' + chapterNum;
+}
+
+// ===== جۆیسٹیک =====
+const joyEl = document.getElementById('joystick');
+const joyKnob = document.getElementById('joy-knob');
+let joyActive = false;
+let joyCenter = { x: 0, y: 0 };
+const input = { dx: 0, dy: 0 };
+
+function joyStart(e) {
+  e.preventDefault();
+  const rect = joyEl.getBoundingClientRect();
+  joyCenter.x = rect.left + rect.width / 2;
+  joyCenter.y = rect.top + rect.height / 2;
+  joyActive = true;
+  joyMove(e);
+}
+function joyMove(e) {
+  if (!joyActive) return;
+  e.preventDefault();
+  const touch = e.touches ? e.touches[0] : e;
+  let dx = touch.clientX - joyCenter.x;
+  let dy = touch.clientY - joyCenter.y;
+  const max = 45;
+  const dist = Math.hypot(dx, dy);
+  if (dist > max) { dx = (dx / dist) * max; dy = (dy / dist) * max; }
+  joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  input.dx = dx / max;
+  input.dy = dy / max;
+}
+function joyEnd() {
+  joyActive = false;
+  input.dx = 0; input.dy = 0;
+  joyKnob.style.transform = 'translate(-50%, -50%)';
+}
+joyEl.addEventListener('touchstart', joyStart);
+joyEl.addEventListener('touchmove', joyMove);
+joyEl.addEventListener('touchend', joyEnd);
+
+let gasPressed = false;
+let brakePressed = false;
+document.getElementById('btn-gas').addEventListener('touchstart', e => { e.preventDefault(); gasPressed = true; });
+document.getElementById('btn-gas').addEventListener('touchend', () => gasPressed = false);
+document.getElementById('btn-brake').addEventListener('touchstart', e => { e.preventDefault(); brakePressed = true; });
+document.getElementById('btn-brake').addEventListener('touchend', () => brakePressed = false);
+
+// ===== فیزیک =====
+const carState = { speed: 0, maxSpeed: 50, accel: 25, brake: 35, friction: 8, turnSpeed: 2.5, yaw: 0 };
+let running = false;
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.1);
+
+  if (running && !inDialog) {
+    if (gasPressed) carState.speed += carState.accel * dt;
+    else if (brakePressed) carState.speed -= carState.brake * dt;
+    else carState.speed = Math.sign(carState.speed) * Math.max(0, Math.abs(carState.speed) - carState.friction * dt);
+    carState.speed = Math.max(-15, Math.min(carState.maxSpeed, carState.speed));
+
+    if (Math.abs(carState.speed) > 0.5) {
+      const dir = carState.speed > 0 ? 1 : -1;
+      if (input.dx < -0.2) carState.yaw += carState.turnSpeed * dt * dir;
+      if (input.dx > 0.2) carState.yaw -= carState.turnSpeed * dt * dir;
+    }
+  }
+
+  car.position.x += Math.sin(carState.yaw) * carState.speed * dt;
+  car.position.z += Math.cos(carState.yaw) * carState.speed * dt;
+  car.rotation.y = carState.yaw;
+
+  const camOffset = new THREE.Vector3(Math.sin(carState.yaw) * -9, 5, Math.cos(carState.yaw) * -9);
+  camera.position.lerp(car.position.clone().add(camOffset), 0.08);
+  camera.lookAt(car.position.x, car.position.y + 1.5, car.position.z + 3);
+
+  document.getElementById('speedometer').textContent = Math.round(Math.abs(carState.speed) * 4.5) + ' km/h';
+  renderer.render(scene, camera);
+}
+
+document.getElementById('start-btn').onclick = () => {
+  document.getElementById('start-screen').style.display = 'none';
+  running = true;
+  clock.start();
+  showStory();
+};
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+animate();
+</script>
+</body>
+</html>
